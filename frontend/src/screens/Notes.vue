@@ -1,26 +1,41 @@
 <script setup>
-/* eslint-disable @typescript-eslint/no-unused-vars -- generated imports, matched generously */
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { Button, Input, Textarea, Badge, Separator, Empty } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import {
+  createNote,
+  insertPlainText,
+  loadNotes,
+  persistNotes,
+  plainTextFromClipboard,
+  withUpdatedText,
+} from "@/lib/notes";
 
-const { IconSearch, IconCheck, IconX, IconClock, IconTrash, IconEdit, IconArrowRight, IconAlertCircle, IconCheckCircle } = Icons;
+const {
+  IconSearch,
+  IconCheck,
+  IconX,
+  IconClock,
+  IconTrash,
+  IconEdit,
+  IconArrowRight,
+  IconAlertCircle,
+  IconCheckCircle,
+} = Icons;
 const navigate = useNavigate();
 
 const SEED = [
   {
     id: "n-108",
-    text:
-      "Rent review: reply to Hanne before Friday\nShe wants the October meter readings and a photo of the boiler service sticker. Gas 48213, electric 11920. Her letter is in the blue folder.",
+    text: "Rent review: reply to Hanne before Friday\nShe wants the October meter readings and a photo of the boiler service sticker. Gas 48213, electric 11920. Her letter is in the blue folder.",
     created_at: "2026-12-08T08:51:00",
     modified_at: "2026-12-08T09:12:00",
   },
   {
     id: "n-107",
-    text:
-      "Bike shop list for Saturday\n11-34 cassette, chain (116 links), resin brake pads, not metal. The shop on Vestergade opens at ten and shuts for lunch.",
+    text: "Bike shop list for Saturday\n11-34 cassette, chain (116 links), resin brake pads, not metal. The shop on Vestergade opens at ten and shuts for lunch.",
     created_at: "2026-12-07T19:22:00",
     modified_at: "2026-12-07T19:40:00",
   },
@@ -32,36 +47,31 @@ const SEED = [
   },
   {
     id: "n-105",
-    text:
-      "What Dad said about the house in Kolding\nThe well was dug in 1974. The deeds sit with Advokat Munk in Vejle. He thinks the roof was redone the year Mette was born, so 1981 or close to it.",
+    text: "What Dad said about the house in Kolding\nThe well was dug in 1974. The deeds sit with Advokat Munk in Vejle. He thinks the roof was redone the year Mette was born, so 1981 or close to it.",
     created_at: "2026-12-05T21:10:00",
     modified_at: "2026-12-06T10:02:00",
   },
   {
     id: "n-104",
-    text:
-      "Sourdough: what went wrong on Saturday\nThe dough was slack and spread flat on the stone. Either too much water or the starter went in too young. Try 68 percent water and feed the starter at seven.",
+    text: "Sourdough: what went wrong on Saturday\nThe dough was slack and spread flat on the stone. Either too much water or the starter went in too young. Try 68 percent water and feed the starter at seven.",
     created_at: "2026-12-05T16:44:00",
     modified_at: "2026-12-05T16:58:00",
   },
   {
     id: "n-103",
-    text:
-      "Books to look for secondhand\nTove Ditlevsen, The Faces. Annie Ernaux, The Years. Anything by Kent Haruf. The stall at Israels Plads is there Saturday morning only.",
+    text: "Books to look for secondhand\nTove Ditlevsen, The Faces. Annie Ernaux, The Years. Anything by Kent Haruf. The stall at Israels Plads is there Saturday morning only.",
     created_at: "2026-12-03T12:30:00",
     modified_at: "2026-12-04T18:15:00",
   },
   {
     id: "n-102",
-    text:
-      "Call Dr. Alsted about the crown\nAsk whether the appointment on 14 January can move to the morning. The clinic opens at 08:00 and is shut on Wednesdays.",
+    text: "Call Dr. Alsted about the crown\nAsk whether the appointment on 14 January can move to the morning. The clinic opens at 08:00 and is shut on Wednesdays.",
     created_at: "2026-12-02T09:40:00",
     modified_at: "2026-12-02T09:40:00",
   },
   {
     id: "n-101",
-    text:
-      "Bins over Christmas\nPaper on 22 December, general waste on 27 December, garden waste stops until March. Put them out the night before, the truck comes early.",
+    text: "Bins over Christmas\nPaper on 22 December, general waste on 27 December, garden waste stops until March. Put them out the night before, the truck comes early.",
     created_at: "2026-11-29T11:05:00",
     modified_at: "2026-11-29T11:05:00",
   },
@@ -74,12 +84,7 @@ function titleOf(text) {
 }
 
 function snippetOf(text) {
-  const rest = (text || "")
-    .split("\n")
-    .slice(1)
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const rest = (text || "").split("\n").slice(1).join(" ").replace(/\s+/g, " ").trim();
   return rest.length > 110 ? rest.slice(0, 110) + "..." : rest;
 }
 
@@ -104,7 +109,9 @@ const MUTED = brand.neutralColor;
 const HAIRLINE = "rgba(23, 23, 23, 0.12)";
 const TINT = "rgba(23, 23, 23, 0.03)";
 
-const notes = ref(SEED);
+const stored = loadNotes();
+const notes = ref(stored.length ? stored : SEED);
+watch(notes, (value) => persistNotes(value), { deep: true });
 const loaded = ref(false);
 const editingId = ref(null);
 const pendingDelete = ref(null);
@@ -169,7 +176,7 @@ const items = computed(() =>
       badge: blank ? "Empty" : "",
       search: (n.text || "").toLowerCase(),
     };
-  })
+  }),
 );
 
 const visibleItems = computed(() => {
@@ -179,7 +186,7 @@ const visibleItems = computed(() => {
 });
 
 const listState = computed(() =>
-  !loaded.value ? "loading" : notes.value.length === 0 ? "empty" : "ready"
+  !loaded.value ? "loading" : notes.value.length === 0 ? "empty" : "ready",
 );
 
 function startEdit(id) {
@@ -217,23 +224,50 @@ function handleSave() {
     return;
   }
   saveError.value = "";
-  const now = new Date().toISOString();
   if (editingId.value) {
     const name = titleOf(text) || "Empty note";
+    let modifiedAt = "";
     notes.value = notes.value
-      .map((n) => (n.id === editingId.value ? { ...n, text: text, modified_at: now } : n))
+      .map((n) => {
+        if (n.id !== editingId.value) return n;
+        const updated = withUpdatedText(n, text);
+        modifiedAt = updated.modified_at;
+        return updated;
+      })
       .sort((a, b) => new Date(b.modified_at) - new Date(a.modified_at));
     status.value = 'Saved changes to "' + name + '".';
     formSuccess.value = "Changes written to this browser.";
     editingId.value = null;
+    lastSaved.value = stamp(modifiedAt);
   } else {
-    const id = "n-" + Math.floor(Math.random() * 9000 + 1000);
-    notes.value = [{ id: id, text: text, created_at: now, modified_at: now }, ...notes.value];
+    const created = createNote(text);
+    notes.value = [created, ...notes.value];
     status.value = 'Saved "' + (titleOf(text) || "Empty note") + '" to this browser.';
     formSuccess.value = "Saved to this browser.";
+    lastSaved.value = stamp(created.modified_at);
   }
-  lastSaved.value = stamp(now);
   draft.value = "";
+}
+
+/**
+ * Plain text only (AC-002): reads just the `text/plain` clipboard entry, so a pasted
+ * image or file attachment -- which has none -- inserts nothing, and any formatting a
+ * rich source put alongside its text never reaches the note.
+ */
+function handleComposerPaste(event) {
+  event.preventDefault();
+  const target = event.target;
+  const text = plainTextFromClipboard(event);
+  const { value, cursor } = insertPlainText(
+    draft.value,
+    target.selectionStart ?? draft.value.length,
+    target.selectionEnd ?? draft.value.length,
+    text,
+  );
+  draft.value = value;
+  nextTick(() => {
+    if (typeof target.setSelectionRange === "function") target.setSelectionRange(cursor, cursor);
+  });
 }
 
 function confirmDelete() {
@@ -277,10 +311,7 @@ function handleAction(key, item) {
             Everything you have written in this browser, newest first. No account, no server,
             nothing leaves this device.
           </p>
-          <p
-            class="mt-3 text-[16px]"
-            :style="{ color: MUTED, fontVariantNumeric: 'tabular-nums' }"
-          >
+          <p class="mt-3 text-[16px]" :style="{ color: MUTED, fontVariantNumeric: 'tabular-nums' }">
             <IconClock class="mr-2 inline h-4 w-4 align-[-2px]" aria-hidden="true" />
             Last saved {{ lastSaved }}
           </p>
@@ -369,6 +400,7 @@ function handleAction(key, item) {
                 backgroundColor: brand.backgroundColor,
                 color: FG,
               }"
+              @paste="handleComposerPaste"
             />
             <div class="mt-5 flex flex-wrap items-center gap-5">
               <Button
@@ -378,14 +410,16 @@ function handleAction(key, item) {
                 <IconCheck class="h-4 w-4" aria-hidden="true" />
                 {{ editing ? "Save changes" : "Save note" }}
               </Button>
-              <p
-                class="text-[16px]"
-                :style="{ color: MUTED, fontVariantNumeric: 'tabular-nums' }"
-              >
+              <p class="text-[16px]" :style="{ color: MUTED, fontVariantNumeric: 'tabular-nums' }">
                 {{ draft.length.toLocaleString("en-GB") }} of 2,000 characters
               </p>
             </div>
-            <p v-if="formSuccess" aria-live="polite" class="mt-3 text-[16px]" :style="{ color: FG }">
+            <p
+              v-if="formSuccess"
+              aria-live="polite"
+              class="mt-3 text-[16px]"
+              :style="{ color: FG }"
+            >
               {{ formSuccess }}
             </p>
           </div>
@@ -405,13 +439,11 @@ function handleAction(key, item) {
         <section aria-labelledby="list-heading" class="mt-8">
           <div class="flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="list-heading" class="text-[30px] font-bold tracking-tight">All notes</h2>
-            <p
-              class="text-[16px]"
-              :style="{ color: MUTED, fontVariantNumeric: 'tabular-nums' }"
-            >
+            <p class="text-[16px]" :style="{ color: MUTED, fontVariantNumeric: 'tabular-nums' }">
               {{
                 loaded
-                  ? notes.length + (notes.length === 1 ? " note, newest first" : " notes, newest first")
+                  ? notes.length +
+                    (notes.length === 1 ? " note, newest first" : " notes, newest first")
                   : "Reading notes from this browser"
               }}
             </p>
@@ -430,8 +462,8 @@ function handleAction(key, item) {
             }"
           >
             <p class="max-w-[60ch] text-[16px] leading-relaxed">
-              Delete <strong>{{ titleOf(doomed.text) || "Empty note" }}</strong
-              >? It leaves this browser for good. There is no undo and no copy anywhere else.
+              Delete <strong>{{ titleOf(doomed.text) || "Empty note" }}</strong>? It leaves this
+              browser for good. There is no undo and no copy anywhere else.
             </p>
             <div class="flex gap-3">
               <Button
