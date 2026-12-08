@@ -7,7 +7,11 @@ Pushes to `main` run `.github/workflows/deploy.yml`, which builds the API image 
 <!-- sdlc:auto:end how-it-deploys -->
 
 <!-- sdlc:auto:start environments -->
-_No environments recorded._
+| Name | Service | Runtime | Scaling | Environment |
+|---|---|---|---|---|
+| SPA Static Hosting | Amazon S3 + CloudFront | Static Vue 3 build (Vite) | CDN edge caching; serves one user reliably from anywhere | dev |
+| Backend Service | AWS (Elastic Beanstalk / ECS on Fargate) | Django 5.1 on Gunicorn (Python 3.12) | Single small instance; no note traffic | dev |
+| PostgreSQL Database | Amazon RDS for PostgreSQL | PostgreSQL 16 | Single small instance; effectively idle (no note data) | dev |
 <!-- sdlc:auto:end environments -->
 
 <!-- sdlc:auto:start live -->
@@ -15,5 +19,12 @@ _Not deployed yet._
 <!-- sdlc:auto:end live -->
 
 <!-- sdlc:auto:start topology -->
-_No deployment topology recorded._
+```mermaid
+graph LR
+  n_SPA_Static_Hosting["SPA Static Hosting<br/>Amazon S3 + CloudFront"]
+  n_Backend_Service["Backend Service<br/>AWS (Elastic Beanstalk / ECS on Fargate)"]
+  n_PostgreSQL_Database["PostgreSQL Database<br/>Amazon RDS for PostgreSQL"]
+  n_SPA_Static_Hosting -->|"HTTPS"| n_Backend_Service
+  n_Backend_Service -->|"TCP/5432 (TLS)"| n_PostgreSQL_Database
+```
 <!-- sdlc:auto:end topology -->

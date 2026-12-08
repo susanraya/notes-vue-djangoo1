@@ -2,6 +2,35 @@
 openapi: 3.1.0
 info:
   title: notes vue django
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /api/health:
+    get:
+      summary: Operational health check for the deployed Django backend. Returns service
+        status only; no note data is involved.
+      description: Operational health check for the deployed Django backend. Returns
+        service status only; no note data is involved.
+      operationId: get_api_health
+      parameters: []
+      responses:
+        '200':
+          description: '200 {"status": "ok"}'
+components:
+  schemas:
+    note:
+      type: object
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        created_at:
+          type: string
+        modified_at:
+          type: string
+      required:
+      - id
+      - text
+      - created_at
+      - modified_at
