@@ -4,7 +4,15 @@ import { Button, Input, Textarea, Badge, Separator, Empty } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
-import { createNote, insertPlainText, plainTextFromClipboard, withUpdatedText } from "@/lib/notes";
+import {
+  createNote,
+  insertPlainText,
+  plainTextFromClipboard,
+  snippetOf,
+  sortNewestFirst,
+  titleOf,
+  withUpdatedText,
+} from "@/lib/notes";
 import { loadNotes, saveNotes } from "@/lib/storage";
 
 const {
@@ -73,15 +81,6 @@ const SEED = [
 
 const MAX_CHARS = 2000;
 
-function titleOf(text) {
-  return (text || "").split("\n")[0].trim();
-}
-
-function snippetOf(text) {
-  const rest = (text || "").split("\n").slice(1).join(" ").replace(/\s+/g, " ").trim();
-  return rest.length > 110 ? rest.slice(0, 110) + "..." : rest;
-}
-
 function clock(d) {
   return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
@@ -143,7 +142,7 @@ function onKey(e) {
 
 onMounted(async () => {
   const stored = await loadNotes();
-  notes.value = stored.length ? stored : SEED;
+  notes.value = sortNewestFirst(stored.length ? stored : SEED);
   loaded.value = true;
 });
 
@@ -232,14 +231,14 @@ function handleSave() {
   if (editingId.value) {
     const name = titleOf(text) || "Empty note";
     let modifiedAt = "";
-    notes.value = notes.value
-      .map((n) => {
+    notes.value = sortNewestFirst(
+      notes.value.map((n) => {
         if (n.id !== editingId.value) return n;
         const updated = withUpdatedText(n, text);
         modifiedAt = updated.modified_at;
         return updated;
-      })
-      .sort((a, b) => new Date(b.modified_at) - new Date(a.modified_at));
+      }),
+    );
     status.value = 'Saved changes to "' + name + '".';
     formSuccess.value = "Changes written to this browser.";
     editingId.value = null;

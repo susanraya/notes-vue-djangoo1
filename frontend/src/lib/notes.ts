@@ -91,6 +91,38 @@ export function plainTextFromClipboard(event: ClipboardEvent): string {
 }
 
 /**
+ * The first line of a note's text, shown as its title in the flat list (AC-010). An
+ * empty or whitespace-only note has no title of its own; the caller decides what to
+ * show in that case.
+ */
+export function titleOf(text: string): string {
+  return (text || "").split("\n")[0].trim();
+}
+
+/**
+ * A short snippet of the text that follows a note's first line (AC-010), collapsed to
+ * one line of whitespace and capped so the flat list stays scannable at a glance even
+ * for a note with many lines.
+ */
+export function snippetOf(text: string): string {
+  const rest = (text || "").split("\n").slice(1).join(" ").replace(/\s+/g, " ").trim();
+  return rest.length > 110 ? rest.slice(0, 110) + "..." : rest;
+}
+
+/**
+ * Every note newest first (AC-009), ranked by when it was last touched: a freshly
+ * created note's `modified_at` equals its `created_at`, so a new note already sorts to
+ * the top, and editing an older note brings it back to the top too. Storage itself
+ * keeps no order, so every reader of a stored list sorts through this one function
+ * rather than each inventing its own comparison.
+ */
+export function sortNewestFirst(notes: Note[]): Note[] {
+  return [...notes].sort(
+    (a, b) => new Date(b.modified_at).getTime() - new Date(a.modified_at).getTime(),
+  );
+}
+
+/**
  * Applies a paste of plain text at the current cursor position of a text input, in place
  * of whatever the browser would otherwise have inserted. Returns the new value and the
  * cursor position after the inserted text, so the caller can restore the caret.

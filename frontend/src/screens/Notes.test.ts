@@ -244,4 +244,130 @@ describe("Notes", () => {
       "If you clear this browser's data for this site, the notes go with it.",
     );
   });
+
+  it("[AC-009] all notes appear in one flat list ordered by most recent first", async () => {
+    backing.notes = [
+      {
+        id: "n-old",
+        text: "Oldest note",
+        created_at: "2026-12-01T10:00:00.000Z",
+        modified_at: "2026-12-01T10:00:00.000Z",
+      },
+      {
+        id: "n-newest",
+        text: "Newest note",
+        created_at: "2026-12-07T10:00:00.000Z",
+        modified_at: "2026-12-07T10:00:00.000Z",
+      },
+      {
+        id: "n-middle",
+        text: "Middle note",
+        created_at: "2026-12-04T10:00:00.000Z",
+        modified_at: "2026-12-04T10:00:00.000Z",
+      },
+    ];
+
+    const wrapper = await mountNotes();
+
+    const titles = wrapper.findAll("li").map((li) => li.text());
+    expect(titles[0]).toContain("Newest note");
+    expect(titles[1]).toContain("Middle note");
+    expect(titles[2]).toContain("Oldest note");
+  });
+
+  it("[AC-009] editing an older note brings it back to the top of the list", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    backing.notes = [
+      {
+        id: "n-a",
+        text: "Note A newest",
+        created_at: "2026-12-07T10:00:00.000Z",
+        modified_at: "2026-12-07T10:00:00.000Z",
+      },
+      {
+        id: "n-b",
+        text: "Note B oldest",
+        created_at: "2026-12-01T10:00:00.000Z",
+        modified_at: "2026-12-01T10:00:00.000Z",
+      },
+    ];
+
+    const wrapper = await mountNotes();
+
+    const editButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Edit Note B oldest");
+    await editButton!.trigger("click");
+    const textarea = wrapper.find("#note-text");
+    await textarea.setValue("Note B oldest\nnow edited");
+    const saveButton = wrapper.findAll("button").find((b) => b.text().includes("Save changes"));
+    await saveButton!.trigger("click");
+    await flushPromises();
+
+    const titles = wrapper.findAll("li").map((li) => li.text());
+    expect(titles[0]).toContain("Note B oldest");
+    expect(titles[1]).toContain("Note A newest");
+  });
+
+  it("[AC-010] a note's first line is shown as the title and the following text as a snippet beneath it", async () => {
+    backing.notes = [
+      {
+        id: "n-multiline",
+        text: "Pack for the trip\nPassport, charger, the blue jacket, and the spare key for the flat.",
+        created_at: "2026-12-07T10:00:00.000Z",
+        modified_at: "2026-12-07T10:00:00.000Z",
+      },
+    ];
+
+    const wrapper = await mountNotes();
+
+    const item = wrapper.find("li");
+    expect(item.text()).toContain("Pack for the trip");
+    expect(item.text()).toContain(
+      "Passport, charger, the blue jacket, and the spare key for the flat.",
+    );
+  });
+
+  it("[AC-011] only the flat list and the search box are offered, with no tags, folders or pinning controls", async () => {
+    backing.notes = [
+      {
+        id: "n-only",
+        text: "A single note",
+        created_at: "2026-12-07T10:00:00.000Z",
+        modified_at: "2026-12-07T10:00:00.000Z",
+      },
+    ];
+
+    const wrapper = await mountNotes();
+
+    expect(wrapper.find("#note-search").exists()).toBe(true);
+    const text = wrapper.text().toLowerCase();
+    expect(text).not.toContain("tag");
+    expect(text).not.toContain("folder");
+    expect(text).not.toContain("pin");
+  });
+
+  it("[AC-012] the list stays usable and responsive with a few thousand notes", async () => {
+    backing.notes = Array.from({ length: 2500 }, (_, i) => ({
+      id: `n-bulk-${i}`,
+      text: `Bulk note ${i}\nSome following text for note number ${i}.`,
+      created_at: new Date(2026, 0, 1, 0, 0, i).toISOString(),
+      modified_at: new Date(2026, 0, 1, 0, 0, i).toISOString(),
+    }));
+
+    const start = performance.now();
+    const wrapper = await mountNotes();
+    const elapsed = performance.now() - start;
+
+    expect(wrapper.findAll("li").length).toBe(2500);
+    expect(elapsed).toBeLessThan(15000);
+
+    const searchStart = performance.now();
+    await wrapper.find("#note-search").setValue("number 10");
+    await flushPromises();
+    const searchElapsed = performance.now() - searchStart;
+
+    expect(searchElapsed).toBeLessThan(15000);
+    expect(wrapper.findAll("li").length).toBeGreaterThan(0);
+  }, 20000);
 });
