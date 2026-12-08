@@ -2,5 +2,8 @@
 
 from django.urls import path
 
+from app.health import api_health
+
 urlpatterns = [
+    path("api/health", api_health),
 ]
