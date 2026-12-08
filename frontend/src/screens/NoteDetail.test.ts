@@ -159,4 +159,49 @@ describe("NoteDetail", () => {
     expect(Array.isArray(notes)).toBe(true);
     expect(notes).toHaveLength(1);
   });
+
+  it("[AC-007] deleting the note removes it from this browser's storage", async () => {
+    const wrapper = await mountNoteDetail();
+    const text = `Detail delete text ${crypto.randomUUID()}`;
+    await wrapper.find("#note-text").setValue(text);
+    await saveCurrentDraft(wrapper);
+    expect(storedNote()).toBeTruthy();
+
+    const deleteButton = wrapper.findAll("button").find((b) => b.text().includes("Delete note"));
+    await deleteButton!.trigger("click");
+    await flushPromises();
+
+    const confirmPanel = wrapper.find('[aria-labelledby="confirm-heading"]');
+    const confirmDeleteButton = confirmPanel
+      .findAll("button")
+      .find((b) => b.text().includes("Delete note"));
+    await confirmDeleteButton!.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Note deleted");
+    expect(storedNote()).toBeUndefined();
+  });
+
+  it("[AC-008] the note does not reappear after the detail screen is reloaded", async () => {
+    const first = await mountNoteDetail();
+    const text = `Detail reload delete ${crypto.randomUUID()}`;
+    await first.find("#note-text").setValue(text);
+    await saveCurrentDraft(first);
+
+    const deleteButton = first.findAll("button").find((b) => b.text().includes("Delete note"));
+    await deleteButton!.trigger("click");
+    await flushPromises();
+    const confirmPanel = first.find('[aria-labelledby="confirm-heading"]');
+    const confirmDeleteButton = confirmPanel
+      .findAll("button")
+      .find((b) => b.text().includes("Delete note"));
+    await confirmDeleteButton!.trigger("click");
+    await flushPromises();
+
+    first.unmount();
+
+    const second = await mountNoteDetail();
+    expect((second.find("#note-text").element as HTMLTextAreaElement).value).not.toBe(text);
+    expect(storedNote()).toBeUndefined();
+  });
 });

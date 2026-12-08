@@ -118,4 +118,68 @@ describe("Notes", () => {
     expect(new Date(created.created_at).toString()).not.toBe("Invalid Date");
     expect(created.modified_at).toBe(created.created_at);
   });
+
+  it("[AC-007] deleting a note removes it from the list and from this browser's storage", async () => {
+    const wrapper = await mountNotes();
+    await vi.runAllTimersAsync();
+    await flushPromises();
+
+    const text = `Note to delete ${crypto.randomUUID()}`;
+    await wrapper.find("#note-text").setValue(text);
+    const saveButton = wrapper.findAll("button").find((b) => b.text().includes("Save note"));
+    await saveButton!.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(text);
+
+    const deleteButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Delete " + text);
+    await deleteButton!.trigger("click");
+    await flushPromises();
+
+    const confirmButton = wrapper.findAll("button").find((b) => b.text().includes("Delete note"));
+    await confirmButton!.trigger("click");
+    await flushPromises();
+
+    const listText = wrapper
+      .findAll("li")
+      .map((li) => li.text())
+      .join(" ");
+    expect(listText).not.toContain(text);
+    const stored = JSON.parse(window.localStorage.getItem("notes-app:notes") as string);
+    expect(stored.find((n: { text: string }) => n.text === text)).toBeUndefined();
+    expect(wrapper.text()).toContain("It is gone from this browser.");
+  });
+
+  it("[AC-008] a deleted note does not reappear after the app is reloaded", async () => {
+    const wrapper = await mountNotes();
+    await vi.runAllTimersAsync();
+    await flushPromises();
+
+    const text = `Note gone after reload ${crypto.randomUUID()}`;
+    await wrapper.find("#note-text").setValue(text);
+    const saveButton = wrapper.findAll("button").find((b) => b.text().includes("Save note"));
+    await saveButton!.trigger("click");
+    await flushPromises();
+
+    const deleteButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Delete " + text);
+    await deleteButton!.trigger("click");
+    await flushPromises();
+    const confirmButton = wrapper.findAll("button").find((b) => b.text().includes("Delete note"));
+    await confirmButton!.trigger("click");
+    await flushPromises();
+
+    wrapper.unmount();
+
+    const reloaded = await mountNotes();
+    await vi.runAllTimersAsync();
+    await flushPromises();
+
+    expect(reloaded.text()).not.toContain(text);
+    const stored = JSON.parse(window.localStorage.getItem("notes-app:notes") as string);
+    expect(stored.find((n: { text: string }) => n.text === text)).toBeUndefined();
+  });
 });

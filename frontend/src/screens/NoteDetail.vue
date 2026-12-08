@@ -154,8 +154,15 @@ function askDelete() {
     if (el && el.focus) el.focus();
   });
 }
+/**
+ * Deleting removes the note from this browser's shared storage (AC-007), not only from
+ * the screen, so a reload of the app -- which reads straight from that storage -- never
+ * shows it again (AC-008).
+ */
 function reallyDelete() {
   removed.value = { ...note.value, text: draft.value };
+  const rest = loadNotes().filter((n) => n.id !== note.value.id);
+  persistNotes(rest);
   confirming.value = false;
   view.value = "deleted";
 }
@@ -183,6 +190,8 @@ function handlePaste(event) {
 function undoDelete() {
   note.value = { ...removed.value };
   draft.value = removed.value.text;
+  const rest = loadNotes().filter((n) => n.id !== note.value.id);
+  persistNotes([note.value, ...rest]);
   removed.value = null;
   view.value = "ready";
   saveState.value = "saved";
