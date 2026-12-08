@@ -370,4 +370,105 @@ describe("Notes", () => {
     expect(searchElapsed).toBeLessThan(15000);
     expect(wrapper.findAll("li").length).toBeGreaterThan(0);
   }, 20000);
+
+  it("[AC-013] typing into the search box filters the list live to matching notes", async () => {
+    backing.notes = [
+      {
+        id: "n-bike",
+        text: "Bike shop list for Saturday\nCassette and chain.",
+        created_at: "2026-12-07T19:22:00.000Z",
+        modified_at: "2026-12-07T19:22:00.000Z",
+      },
+      {
+        id: "n-dentist",
+        text: "Call Dr. Alsted about the crown\nAsk about the morning slot.",
+        created_at: "2026-12-02T09:40:00.000Z",
+        modified_at: "2026-12-02T09:40:00.000Z",
+      },
+    ];
+
+    const wrapper = await mountNotes();
+    expect(wrapper.findAll("li").length).toBe(2);
+
+    await wrapper.find("#note-search").setValue("bike");
+    await flushPromises();
+
+    const titles = wrapper.findAll("li").map((li) => li.text());
+    expect(titles.length).toBe(1);
+    expect(titles[0]).toContain("Bike shop list for Saturday");
+    expect(wrapper.text()).not.toContain("Call Dr. Alsted");
+  });
+
+  it("[AC-014] a search in a different letter case still matches the note text", async () => {
+    backing.notes = [
+      {
+        id: "n-case",
+        text: "Sourdough recipe notes\nTry 68 percent water.",
+        created_at: "2026-12-05T16:44:00.000Z",
+        modified_at: "2026-12-05T16:44:00.000Z",
+      },
+    ];
+
+    const wrapper = await mountNotes();
+
+    await wrapper.find("#note-search").setValue("SOURDOUGH");
+    await flushPromises();
+
+    const titles = wrapper.findAll("li").map((li) => li.text());
+    expect(titles.length).toBe(1);
+    expect(titles[0]).toContain("Sourdough recipe notes");
+  });
+
+  it("[AC-015] clearing the search box shows the full reverse-chronological list again", async () => {
+    backing.notes = [
+      {
+        id: "n-old",
+        text: "Oldest note",
+        created_at: "2026-12-01T10:00:00.000Z",
+        modified_at: "2026-12-01T10:00:00.000Z",
+      },
+      {
+        id: "n-newest",
+        text: "Newest note",
+        created_at: "2026-12-07T10:00:00.000Z",
+        modified_at: "2026-12-07T10:00:00.000Z",
+      },
+    ];
+
+    const wrapper = await mountNotes();
+
+    await wrapper.find("#note-search").setValue("newest");
+    await flushPromises();
+    expect(wrapper.findAll("li").length).toBe(1);
+
+    await wrapper.find("#note-search").setValue("");
+    await flushPromises();
+
+    const titles = wrapper.findAll("li").map((li) => li.text());
+    expect(titles.length).toBe(2);
+    expect(titles[0]).toContain("Newest note");
+    expect(titles[1]).toContain("Oldest note");
+  });
+
+  it("[AC-016] a search term that matches nothing shows no notes and says so clearly", async () => {
+    backing.notes = [
+      {
+        id: "n-only",
+        text: "A single note about groceries",
+        created_at: "2026-12-07T10:00:00.000Z",
+        modified_at: "2026-12-07T10:00:00.000Z",
+      },
+    ];
+
+    const wrapper = await mountNotes();
+
+    await wrapper.find("#note-search").setValue("zzz-no-match-zzz");
+    await flushPromises();
+
+    expect(wrapper.findAll("li").length).toBe(0);
+    expect(wrapper.text()).toContain("Nothing matched your search");
+    expect(wrapper.text()).toContain(
+      'No note in this browser contains "zzz-no-match-zzz". Try a shorter word, or clear the search to see every note again.',
+    );
+  });
 });
