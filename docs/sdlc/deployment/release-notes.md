@@ -3,6 +3,15 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start releases -->
+## 5e9de18cca59 — 2026-12-08
+
+**Commit:** `5e9de18`
+
+**Delivered:**
+- US-004: View all notes newest first with title and snippet
+- US-005: Filter the note list by searching text
+- US-007: Use the app in a desktop or mobile browser
+
 ## 698f73a70caf — 2026-12-08
 
 **Commit:** `698f73a`

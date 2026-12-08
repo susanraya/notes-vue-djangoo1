@@ -3,11 +3,9 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start narrative -->
-### DEPLOY-698f73a70caf · approved · source: deployment:698f73a70caf
+### DEPLOY-5e9de18cca59 · approved · source: deployment:5e9de18cca59
 
-_2026-12-08_
+Deployment of version 5e9de18cca59 completed; the application is live with separate frontend and backend endpoints.
 
-Version 698f73a70caf of the notes app is deployed and live, with separate frontend and backend endpoints.
-
-Status: live. Version: 698f73a70caf. Frontend URL: https://p45a5da99116d.dshared.amplifyapp.local. Backend URL: https://45a5da99116d.local.awsapprunner.local. No further deployment metadata (date of deploy action, approver, rollout steps, or linked tickets/requirements) was provided in the input.
+Status: live. Version: 5e9de18cca59. Frontend URL: https://p45a5da99116d.dshared.amplifyapp.local. Backend URL: https://45a5da99116d.local.awsapprunner.local. No further details (deployer, timestamp, environment, or rollback plan) were included in the input.
 <!-- sdlc:auto:end narrative -->
