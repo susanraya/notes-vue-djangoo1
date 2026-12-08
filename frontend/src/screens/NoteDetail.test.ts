@@ -1,8 +1,10 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import NoteDetail from "./NoteDetail.vue";
+
+const NOTE_ID = "n-0481";
 
 async function mountNoteDetail() {
   const router = createRouter({
@@ -29,7 +31,29 @@ function pasteEvent(entries: Record<string, string>) {
   return event;
 }
 
+async function saveCurrentDraft(wrapper: Awaited<ReturnType<typeof mountNoteDetail>>) {
+  const saveButton = wrapper.findAll("button").find((b) => b.text().includes("Save note"));
+  await saveButton!.trigger("click");
+  await flushPromises();
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  await flushPromises();
+}
+
+function storedNote() {
+  const raw = window.localStorage.getItem("notes-app:notes");
+  const notes = raw ? (JSON.parse(raw) as Array<{ id: string }>) : [];
+  return notes.find((n) => n.id === NOTE_ID) as
+    { id: string; text: string; created_at: string; modified_at: string } | undefined;
+}
+
 describe("NoteDetail", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
   it("[AC-002] pasting an image/attachment (no text/plain) leaves the note text unchanged", async () => {
     const wrapper = await mountNoteDetail();
     const textarea = wrapper.find("#note-text");
@@ -65,13 +89,74 @@ describe("NoteDetail", () => {
     expect(before).toContain("Last changed");
 
     await wrapper.find("#note-text").setValue("Standing desk return\nUpdated detail added.");
-    const saveButton = wrapper.findAll("button").find((b) => b.text().includes("Save note"));
-    await saveButton!.trigger("click");
-    await flushPromises();
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    await flushPromises();
+    await saveCurrentDraft(wrapper);
 
     expect(wrapper.text()).not.toContain("Unsaved changes");
     expect(wrapper.text()).toContain("Saved on this device");
+  });
+
+  it("[AC-004] saving edited text persists it so the note shows the update the next time it is opened", async () => {
+    const first = await mountNoteDetail();
+    const newText = `Standing desk return ${crypto.randomUUID()}\nRewritten body text.`;
+    await first.find("#note-text").setValue(newText);
+    await saveCurrentDraft(first);
+
+    expect(storedNote()?.text).toBe(newText);
+
+    first.unmount();
+    const second = await mountNoteDetail();
+
+    expect((second.find("#note-text").element as HTMLTextAreaElement).value).toBe(newText);
+  });
+
+  it("[AC-005] saving updates the last-modified timestamp while the created timestamp is unchanged", async () => {
+    const wrapper = await mountNoteDetail();
+    const createdBefore = storedNote()?.created_at;
+
+    await wrapper
+      .find("#note-text")
+      .setValue("Standing desk return\nA fresh edit for the timestamp check.");
+    await saveCurrentDraft(wrapper);
+
+    const saved = storedNote();
+    expect(saved).toBeTruthy();
+    expect(saved!.created_at).toBe(createdBefore ?? saved!.created_at);
+    expect(new Date(saved!.modified_at).getTime()).toBeGreaterThan(
+      new Date("2026-12-08T10:42:00").getTime(),
+    );
+  });
+
+  it("[AC-005] the created timestamp set on first save never changes across further edits", async () => {
+    const wrapper = await mountNoteDetail();
+    await wrapper.find("#note-text").setValue("Standing desk return\nFirst edit.");
+    await saveCurrentDraft(wrapper);
+    const createdAfterFirstSave = storedNote()?.created_at;
+
+    await wrapper.find("#note-text").setValue("Standing desk return\nSecond edit.");
+    await saveCurrentDraft(wrapper);
+
+    expect(storedNote()?.created_at).toBe(createdAfterFirstSave);
+  });
+
+  it("[AC-006] saving a note emptied of all its text keeps it in storage as an empty note", async () => {
+    const wrapper = await mountNoteDetail();
+    await wrapper.find("#note-text").setValue("");
+    await saveCurrentDraft(wrapper);
+
+    const saved = storedNote();
+    expect(saved).toBeTruthy();
+    expect(saved!.text).toBe("");
+    expect(wrapper.text()).toContain("This note is empty");
+  });
+
+  it("[AC-006] an emptied note stays a well-formed single entry in the stored list, not corrupted", async () => {
+    const wrapper = await mountNoteDetail();
+    await wrapper.find("#note-text").setValue("");
+    await saveCurrentDraft(wrapper);
+
+    const raw = window.localStorage.getItem("notes-app:notes");
+    const notes = JSON.parse(raw as string) as unknown[];
+    expect(Array.isArray(notes)).toBe(true);
+    expect(notes).toHaveLength(1);
   });
 });

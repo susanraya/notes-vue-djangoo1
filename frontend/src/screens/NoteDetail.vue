@@ -4,7 +4,13 @@ import { Button, Textarea, Label } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
-import { insertPlainText, plainTextFromClipboard } from "@/lib/notes";
+import {
+  insertPlainText,
+  loadNotes,
+  persistNotes,
+  plainTextFromClipboard,
+  withUpdatedText,
+} from "@/lib/notes";
 
 const { IconCheck, IconClock, IconTrash, IconEdit, IconArrowLeft, IconAlertCircle } = Icons;
 const navigate = useNavigate();
@@ -60,13 +66,26 @@ Call Jens at Kontorstol about the return window before Friday. Invoice 88-41320,
 Measure the alcove again: 142 cm wide, 71 cm deep.
 If the window has closed, ask what the floor model costs.`;
 
-const note = ref({
-  id: "n-0481",
+const NOTE_ID = "n-0481";
+const DEFAULT_NOTE = {
+  id: NOTE_ID,
   text: SEED,
   created_at: "2026-12-03T09:14",
   modified_at: "2026-12-08T10:42",
-});
-const draft = ref(SEED);
+};
+
+/**
+ * This screen opens the same note every time it is mounted (there is no note-detail
+ * route param), so "the next time I view it" (AC-004) is modelled by reading the note
+ * back from the browser's shared note storage: if a save already wrote it there, that
+ * saved text and timestamps are what reopening the screen shows, not the seed copy.
+ */
+function findStoredNote() {
+  return loadNotes().find((n) => n.id === NOTE_ID) || null;
+}
+
+const note = ref(findStoredNote() || { ...DEFAULT_NOTE });
+const draft = ref(note.value.text);
 const view = ref("ready"); // ready | loading | error | deleted
 const saveState = ref("idle"); // idle | saving | saved | error
 const storageBlocked = ref(false);
@@ -75,14 +94,10 @@ const removed = ref(null);
 const cancelRef = ref(null);
 
 function stamp(iso) {
-  const [d, t] = String(iso).split("T");
-  const [y, m, day] = d.split("-");
-  return `${Number(day)} ${MONTHS[Number(m) - 1]} ${y}, ${t}`;
-}
-function nowIso() {
-  const n = new Date();
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
   const p = (v) => String(v).padStart(2, "0");
-  return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}T${p(n.getHours())}:${p(n.getMinutes())}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 const title = computed(() => {
@@ -108,6 +123,12 @@ watch(draft, () => {
 });
 
 let timer = null;
+/**
+ * Saving writes the edited text alongside the rest of this browser's notes (AC-004),
+ * refreshing only `modified_at` while `created_at` stays put (AC-005). `withUpdatedText`
+ * is the same helper the Notes list uses, so an emptied draft (AC-006) is stored as a
+ * note with empty text -- not removed -- and the stored list stays a well-formed array.
+ */
 function saveNote() {
   if (!dirty.value || saveState.value === "saving") return;
   saveState.value = "saving";
@@ -117,7 +138,10 @@ function saveNote() {
       saveState.value = "error";
       return;
     }
-    note.value = { ...note.value, text: draft.value, modified_at: nowIso() };
+    const updated = withUpdatedText(note.value, draft.value);
+    const rest = loadNotes().filter((n) => n.id !== updated.id);
+    persistNotes([updated, ...rest]);
+    note.value = updated;
     saveState.value = "saved";
   }, 420);
 }
