@@ -9,11 +9,11 @@ Built from recorded links, not written by a model: requirement key → plan item
 <!-- sdlc:auto:start matrix -->
 | Requirement | Epic | Title | Plan items | Sprint | Design | Code | Commits | Ticket | Test step | Tests | Result | AC tests | Deployed |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| US-001 | EPIC-001 | Create a new plain-text note | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-002 | EPIC-001 | Edit the text of an existing note | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-003 | EPIC-002 | Delete a note | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-004 | EPIC-003 | View all notes newest first with title and snippet | — | — | — | — | — | not started | not run | 0 | No tests | 0/4 tested · 0/4 passing | — |
-| US-005 | EPIC-004 | Filter the note list by searching text | — | — | — | — | — | not started | not run | 0 | No tests | 0/4 tested · 0/4 passing | — |
-| US-006 | EPIC-005 | Notes survive a browser reload | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-007 | EPIC-006 | Use the app in a desktop or mobile browser | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-001 | EPIC-001 | Create a new plain-text note | US-001, US-001-T1, US-001-T2, US-001-T3 | 1 | note, spa | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-002 | EPIC-001 | Edit the text of an existing note | US-002 | 1 | note, spa | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-003 | EPIC-002 | Delete a note | US-003 | 1 | note, spa | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-004 | EPIC-003 | View all notes newest first with title and snippet | US-004, US-004-T1, US-004-T2, US-004-T3 | 2 | note, spa | — | — | not started | not run | 0 | No tests | 0/4 tested · 0/4 passing | — |
+| US-005 | EPIC-004 | Filter the note list by searching text | US-005 | 2 | note, spa | — | — | not started | not run | 0 | No tests | 0/4 tested · 0/4 passing | — |
+| US-006 | EPIC-005 | Notes survive a browser reload | US-006 | 1 | note, spa | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-007 | EPIC-006 | Use the app in a desktop or mobile browser | US-007 | 2 | note, spa | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
 <!-- sdlc:auto:end matrix -->
