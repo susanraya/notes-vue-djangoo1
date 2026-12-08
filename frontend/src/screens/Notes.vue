@@ -4,14 +4,8 @@ import { Button, Input, Textarea, Badge, Separator, Empty } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
-import {
-  createNote,
-  insertPlainText,
-  loadNotes,
-  persistNotes,
-  plainTextFromClipboard,
-  withUpdatedText,
-} from "@/lib/notes";
+import { createNote, insertPlainText, plainTextFromClipboard, withUpdatedText } from "@/lib/notes";
+import { loadNotes, saveNotes } from "@/lib/storage";
 
 const {
   IconSearch,
@@ -109,9 +103,20 @@ const MUTED = brand.neutralColor;
 const HAIRLINE = "rgba(23, 23, 23, 0.12)";
 const TINT = "rgba(23, 23, 23, 0.03)";
 
-const stored = loadNotes();
-const notes = ref(stored.length ? stored : SEED);
-watch(notes, (value) => persistNotes(value), { deep: true });
+/**
+ * Notes live only in this browser's IndexedDB (AC-018): nothing here ever reaches a
+ * server. Reading it back is asynchronous, so the list starts empty and `loaded` stays
+ * false until the read completes (AC-017); every change after that is written straight
+ * back through the same storage module, so a reload sees exactly what was last saved.
+ */
+const notes = ref([]);
+watch(
+  notes,
+  (value) => {
+    if (loaded.value) saveNotes(value);
+  },
+  { deep: true },
+);
 const loaded = ref(false);
 const editingId = ref(null);
 const pendingDelete = ref(null);
@@ -136,10 +141,10 @@ function onKey(e) {
   if (e.key === "Escape") pendingDelete.value = null;
 }
 
-onMounted(() => {
-  later(() => {
-    loaded.value = true;
-  }, 600);
+onMounted(async () => {
+  const stored = await loadNotes();
+  notes.value = stored.length ? stored : SEED;
+  loaded.value = true;
 });
 
 onUnmounted(() => {

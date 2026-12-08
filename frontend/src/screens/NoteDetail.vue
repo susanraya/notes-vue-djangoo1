@@ -1,16 +1,11 @@
 <script setup>
-import { ref, computed, watch, onUnmounted, nextTick } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { Button, Textarea, Label } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
-import {
-  insertPlainText,
-  loadNotes,
-  persistNotes,
-  plainTextFromClipboard,
-  withUpdatedText,
-} from "@/lib/notes";
+import { insertPlainText, plainTextFromClipboard, withUpdatedText } from "@/lib/notes";
+import { loadNotes, saveNotes } from "@/lib/storage";
 
 const { IconCheck, IconClock, IconTrash, IconEdit, IconArrowLeft, IconAlertCircle } = Icons;
 const navigate = useNavigate();
@@ -74,24 +69,30 @@ const DEFAULT_NOTE = {
   modified_at: "2026-12-08T10:42",
 };
 
-/**
- * This screen opens the same note every time it is mounted (there is no note-detail
- * route param), so "the next time I view it" (AC-004) is modelled by reading the note
- * back from the browser's shared note storage: if a save already wrote it there, that
- * saved text and timestamps are what reopening the screen shows, not the seed copy.
- */
-function findStoredNote() {
-  return loadNotes().find((n) => n.id === NOTE_ID) || null;
-}
-
-const note = ref(findStoredNote() || { ...DEFAULT_NOTE });
+const note = ref({ ...DEFAULT_NOTE });
 const draft = ref(note.value.text);
-const view = ref("ready"); // ready | loading | error | deleted
+const view = ref("loading"); // ready | loading | error | deleted
 const saveState = ref("idle"); // idle | saving | saved | error
 const storageBlocked = ref(false);
 const confirming = ref(false);
 const removed = ref(null);
 const cancelRef = ref(null);
+
+/**
+ * This screen opens the same note every time it is mounted (there is no note-detail
+ * route param), so "the next time I view it" (AC-004) is modelled by reading the note
+ * back from this browser's own IndexedDB (AC-018): if a save already wrote it there,
+ * that saved text and timestamps are what reopening the screen shows (AC-017), not the
+ * seed copy -- and the read is asynchronous, so the screen shows its loading state
+ * until it resolves.
+ */
+onMounted(async () => {
+  const stored = await loadNotes();
+  const found = stored.find((n) => n.id === NOTE_ID) || null;
+  note.value = found || { ...DEFAULT_NOTE };
+  draft.value = note.value.text;
+  view.value = "ready";
+});
 
 function stamp(iso) {
   const d = new Date(iso);
@@ -133,14 +134,14 @@ function saveNote() {
   if (!dirty.value || saveState.value === "saving") return;
   saveState.value = "saving";
   clearTimeout(timer);
-  timer = setTimeout(() => {
+  timer = setTimeout(async () => {
     if (storageBlocked.value) {
       saveState.value = "error";
       return;
     }
     const updated = withUpdatedText(note.value, draft.value);
-    const rest = loadNotes().filter((n) => n.id !== updated.id);
-    persistNotes([updated, ...rest]);
+    const rest = (await loadNotes()).filter((n) => n.id !== updated.id);
+    await saveNotes([updated, ...rest]);
     note.value = updated;
     saveState.value = "saved";
   }, 420);
@@ -159,10 +160,10 @@ function askDelete() {
  * the screen, so a reload of the app -- which reads straight from that storage -- never
  * shows it again (AC-008).
  */
-function reallyDelete() {
+async function reallyDelete() {
   removed.value = { ...note.value, text: draft.value };
-  const rest = loadNotes().filter((n) => n.id !== note.value.id);
-  persistNotes(rest);
+  const rest = (await loadNotes()).filter((n) => n.id !== note.value.id);
+  await saveNotes(rest);
   confirming.value = false;
   view.value = "deleted";
 }
@@ -187,11 +188,11 @@ function handlePaste(event) {
   });
 }
 
-function undoDelete() {
+async function undoDelete() {
   note.value = { ...removed.value };
   draft.value = removed.value.text;
-  const rest = loadNotes().filter((n) => n.id !== note.value.id);
-  persistNotes([note.value, ...rest]);
+  const rest = (await loadNotes()).filter((n) => n.id !== note.value.id);
+  await saveNotes([note.value, ...rest]);
   removed.value = null;
   view.value = "ready";
   saveState.value = "saved";

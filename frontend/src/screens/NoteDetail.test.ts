@@ -1,6 +1,23 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * This story (US-006) moves persistence off `localStorage` and onto the IndexedDB
+ * layer in `@/lib/storage` (AC-018). The screen only calls `loadNotes`/`saveNotes`
+ * through that module, so the module is mocked here with a small in-memory stand-in --
+ * real IndexedDB behaviour (the actual read/write/reload mechanics) is covered once,
+ * directly, in `src/lib/storage.test.ts`.
+ */
+const { backing } = vi.hoisted(() => ({ backing: { notes: [] as unknown[] } }));
+
+vi.mock("@/lib/storage", () => ({
+  loadNotes: vi.fn(async () => backing.notes.map((n) => ({ ...(n as object) }))),
+  saveNotes: vi.fn(async (notes: unknown[]) => {
+    backing.notes = notes.map((n) => ({ ...(n as object) }));
+  }),
+  isStorageAvailable: vi.fn(async () => true),
+}));
 
 import NoteDetail from "./NoteDetail.vue";
 
@@ -40,18 +57,16 @@ async function saveCurrentDraft(wrapper: Awaited<ReturnType<typeof mountNoteDeta
 }
 
 function storedNote() {
-  const raw = window.localStorage.getItem("notes-app:notes");
-  const notes = raw ? (JSON.parse(raw) as Array<{ id: string }>) : [];
-  return notes.find((n) => n.id === NOTE_ID) as
+  return backing.notes.find((n) => (n as { id: string }).id === NOTE_ID) as
     { id: string; text: string; created_at: string; modified_at: string } | undefined;
 }
 
 describe("NoteDetail", () => {
   beforeEach(() => {
-    window.localStorage.clear();
+    backing.notes = [];
   });
   afterEach(() => {
-    window.localStorage.clear();
+    vi.clearAllMocks();
   });
 
   it("[AC-002] pasting an image/attachment (no text/plain) leaves the note text unchanged", async () => {
@@ -154,10 +169,8 @@ describe("NoteDetail", () => {
     await wrapper.find("#note-text").setValue("");
     await saveCurrentDraft(wrapper);
 
-    const raw = window.localStorage.getItem("notes-app:notes");
-    const notes = JSON.parse(raw as string) as unknown[];
-    expect(Array.isArray(notes)).toBe(true);
-    expect(notes).toHaveLength(1);
+    expect(Array.isArray(backing.notes)).toBe(true);
+    expect(backing.notes).toHaveLength(1);
   });
 
   it("[AC-007] deleting the note removes it from this browser's storage", async () => {
@@ -203,5 +216,67 @@ describe("NoteDetail", () => {
     const second = await mountNoteDetail();
     expect((second.find("#note-text").element as HTMLTextAreaElement).value).not.toBe(text);
     expect(storedNote()).toBeUndefined();
+  });
+
+  it("[AC-017] reopening the note reads back the text and timestamps saved before the reload", async () => {
+    const stored = {
+      id: NOTE_ID,
+      text: "Already saved before this reload\nSecond line.",
+      created_at: "2026-12-01T09:00:00.000Z",
+      modified_at: "2026-12-04T15:30:00.000Z",
+    };
+    backing.notes = [stored];
+
+    const wrapper = await mountNoteDetail();
+
+    expect((wrapper.find("#note-text").element as HTMLTextAreaElement).value).toBe(stored.text);
+    expect(wrapper.text()).toContain("Already saved before this reload");
+  });
+
+  it("[AC-017] the note shows a loading state before the stored note resolves", async () => {
+    const storage = await import("@/lib/storage");
+    type StoredNote = Awaited<ReturnType<typeof storage.loadNotes>>[number];
+    let resolveLoad!: (value: StoredNote[]) => void;
+    vi.mocked(storage.loadNotes).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveLoad = resolve;
+      }),
+    );
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/note-detail", component: NoteDetail }],
+    });
+    await router.push("/note-detail");
+    await router.isReady();
+    const wrapper = mount(NoteDetail, { global: { plugins: [router] } });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Opening note");
+
+    resolveLoad([]);
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("Opening note");
+  });
+
+  it("[AC-018] saving a note calls only the IndexedDB-backed storage module, no fetch/axios", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const storage = await import("@/lib/storage");
+
+    const wrapper = await mountNoteDetail();
+    await wrapper.find("#note-text").setValue("Standing desk return\nLocal only edit.");
+    await saveCurrentDraft(wrapper);
+
+    expect(storage.saveNotes).toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("[AC-019] the page tells the user this note is kept only on this device", async () => {
+    const wrapper = await mountNoteDetail();
+
+    expect(wrapper.text()).toContain("Kept on this device");
+    expect(wrapper.text()).toContain("Clearing this browser's data for the site erases them.");
   });
 });
