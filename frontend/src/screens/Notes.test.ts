@@ -471,4 +471,121 @@ describe("Notes", () => {
       'No note in this browser contains "zzz-no-match-zzz". Try a shorter word, or clear the search to see every note again.',
     );
   });
+
+  it("[AC-020] the page is laid out as a centred, readable column for a wide screen", async () => {
+    const wrapper = await mountNotes();
+
+    const html = wrapper.html();
+    expect(html).toContain("max-w-[1280px]");
+    expect(html).toContain("max-w-[860px]");
+    expect(wrapper.find("#note-text").exists()).toBe(true);
+    expect(wrapper.find("#note-search").exists()).toBe(true);
+    expect(wrapper.findAll("li").length).toBeGreaterThan(0);
+  });
+
+  it("[AC-021] create, search, edit and delete all stay usable at a narrow mobile viewport", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    window.dispatchEvent(new Event("resize"));
+
+    const wrapper = await mountNotes();
+
+    const text = `Mobile note ${crypto.randomUUID()}`;
+    await wrapper.find("#note-text").setValue(text);
+    const saveButton = wrapper.findAll("button").find((b) => b.text().includes("Save note"));
+    await saveButton!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain(text);
+
+    await wrapper.find("#note-search").setValue(text);
+    await flushPromises();
+    expect(wrapper.findAll("li").length).toBe(1);
+    await wrapper.find("#note-search").setValue("");
+    await flushPromises();
+
+    const editButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Edit " + text);
+    await editButton!.trigger("click");
+    expect((wrapper.find("#note-text").element as HTMLTextAreaElement).value).toContain(text);
+    await wrapper.find("#note-text").setValue(text + " edited");
+    const saveChanges = wrapper.findAll("button").find((b) => b.text().includes("Save changes"));
+    await saveChanges!.trigger("click");
+    await flushPromises();
+
+    const deleteButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Delete " + text + " edited");
+    await deleteButton!.trigger("click");
+    const confirmButton = wrapper.findAll("button").find((b) => b.text().includes("Delete note"));
+    await confirmButton!.trigger("click");
+    await flushPromises();
+    const listText = wrapper
+      .findAll("li")
+      .map((li) => li.text())
+      .join(" ");
+    expect(listText).not.toContain(text + " edited");
+
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+  });
+
+  it("[AC-021] every action button offers at least a 44px touch target for mobile use", async () => {
+    backing.notes = [
+      {
+        id: "n-touch",
+        text: "Touch target note",
+        created_at: "2026-12-07T10:00:00.000Z",
+        modified_at: "2026-12-07T10:00:00.000Z",
+      },
+    ];
+    const wrapper = await mountNotes();
+
+    const editButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Edit Touch target note");
+    const deleteButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Delete Touch target note");
+    const saveButton = wrapper.findAll("button").find((b) => b.text().includes("Save note"));
+
+    expect(editButton!.classes().join(" ")).toContain("min-h-[44px]");
+    expect(deleteButton!.classes().join(" ")).toContain("min-h-[44px]");
+    expect(saveButton!.classes().join(" ")).toContain("min-h-[44px]");
+
+    await editButton!.trigger("click");
+    const cancelButton = wrapper.findAll("button").find((b) => b.text().includes("Cancel edit"));
+    const openFullButton = wrapper
+      .findAll("button")
+      .find((b) => b.text().includes("Open full note"));
+    expect(cancelButton!.classes().join(" ")).toContain("min-h-[44px]");
+    expect(openFullButton!.classes().join(" ")).toContain("min-h-[44px]");
+  });
+
+  it("[AC-022] the app is usable immediately with no login, account or payment prompt", async () => {
+    const wrapper = await mountNotes();
+
+    await wrapper.find("#note-text").setValue("No account needed for this note");
+    const saveButton = wrapper.findAll("button").find((b) => b.text().includes("Save note"));
+    await saveButton!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("No account needed for this note");
+
+    const lowerText = wrapper.text().toLowerCase();
+    for (const term of [
+      "log in",
+      "login",
+      "sign in",
+      "sign up",
+      "password",
+      "subscribe",
+      "upgrade",
+      "billing",
+      "payment",
+      "credit card",
+    ]) {
+      expect(lowerText).not.toContain(term);
+    }
+    expect(wrapper.find("input[type=password]").exists()).toBe(false);
+  });
 });

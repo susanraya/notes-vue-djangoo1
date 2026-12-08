@@ -355,14 +355,14 @@ function handleAction(key, item) {
             <div v-if="editing" class="flex flex-wrap gap-3">
               <Button
                 variant="secondary"
-                class="rounded-full transition-colors duration-200"
+                class="min-h-[44px] rounded-full transition-colors duration-200"
                 @click="cancelEdit"
               >
                 <IconX class="h-4 w-4" aria-hidden="true" /> Cancel edit
               </Button>
               <Button
                 variant="ghost"
-                class="rounded-full transition-colors duration-200"
+                class="min-h-[44px] rounded-full transition-colors duration-200"
                 @click="navigate('note-detail')"
               >
                 Open full note <IconArrowRight class="h-4 w-4" aria-hidden="true" />

@@ -279,4 +279,73 @@ describe("NoteDetail", () => {
     expect(wrapper.text()).toContain("Kept on this device");
     expect(wrapper.text()).toContain("Clearing this browser's data for the site erases them.");
   });
+
+  it("[AC-020] the note is laid out as a single centred, readable column for a wide screen", async () => {
+    const wrapper = await mountNoteDetail();
+
+    const html = wrapper.html();
+    expect(html).toContain("max-w-[1280px]");
+    expect(html).toContain("max-w-[720px]");
+    expect(wrapper.find("#note-text").exists()).toBe(true);
+  });
+
+  it("[AC-021] saving and deleting stay usable at a narrow mobile viewport", async () => {
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    window.dispatchEvent(new Event("resize"));
+
+    const wrapper = await mountNoteDetail();
+    const text = `Mobile detail note ${crypto.randomUUID()}`;
+    await wrapper.find("#note-text").setValue(text);
+    await saveCurrentDraft(wrapper);
+    expect(storedNote()?.text).toBe(text);
+
+    const deleteButton = wrapper.findAll("button").find((b) => b.text().includes("Delete note"));
+    await deleteButton!.trigger("click");
+    await flushPromises();
+    const confirmPanel = wrapper.find('[aria-labelledby="confirm-heading"]');
+    const confirmDeleteButton = confirmPanel
+      .findAll("button")
+      .find((b) => b.text().includes("Delete note"));
+    await confirmDeleteButton!.trigger("click");
+    await flushPromises();
+
+    expect(storedNote()).toBeUndefined();
+    expect(wrapper.text()).toContain("Note deleted");
+
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+  });
+
+  it("[AC-021] the save and delete actions offer at least a 44px touch target for mobile use", async () => {
+    const wrapper = await mountNoteDetail();
+
+    const saveButton = wrapper.findAll("button").find((b) => b.text().includes("Save note"));
+    const deleteButton = wrapper.findAll("button").find((b) => b.text().includes("Delete note"));
+    const backButton = wrapper.findAll("button").find((b) => b.text().includes("All notes"));
+
+    expect(saveButton!.classes().join(" ")).toContain("min-h-[44px]");
+    expect(deleteButton!.classes().join(" ")).toContain("min-h-[44px]");
+    expect(backButton!.classes().join(" ")).toContain("min-h-[44px]");
+  });
+
+  it("[AC-022] the note screen is usable immediately with no login, account or payment prompt", async () => {
+    const wrapper = await mountNoteDetail();
+
+    const lowerText = wrapper.text().toLowerCase();
+    for (const term of [
+      "log in",
+      "login",
+      "sign in",
+      "sign up",
+      "password",
+      "subscribe",
+      "upgrade",
+      "billing",
+      "payment",
+      "credit card",
+    ]) {
+      expect(lowerText).not.toContain(term);
+    }
+    expect(wrapper.find("input[type=password]").exists()).toBe(false);
+  });
 });
